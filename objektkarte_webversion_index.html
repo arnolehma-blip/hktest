@@ -1,0 +1,1197 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Objektkarte Web</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIINfQ7JxPphxGH2f+J2fU6tbjQd7enJk7U="
+    crossorigin=""
+  />
+
+  <style>
+    :root {
+      --blue: #2563eb;
+      --bg: #f5f7fa;
+      --text: #111827;
+      --muted: #6b7280;
+      --card: rgba(255, 255, 255, 0.94);
+      --shadow: 0 18px 45px rgba(15, 23, 42, 0.16);
+      --radius: 22px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .top-bar {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      right: 18px;
+      height: 62px;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 14px;
+      border-radius: 24px;
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 18px;
+      white-space: nowrap;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+      color: var(--blue);
+      background: #dbeafe;
+      font-size: 20px;
+    }
+
+    .top-actions {
+      margin-left: auto;
+      display: flex;
+      gap: 10px;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .action-button {
+      height: 42px;
+      padding: 0 15px;
+      border-radius: 18px;
+      font-weight: 750;
+      color: #111827;
+      background: #f3f4f6;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .action-button:hover {
+      transform: translateY(-1px);
+      background: #e5e7eb;
+    }
+
+    .action-button.active {
+      color: white;
+      background: var(--blue);
+    }
+
+    .left-panel {
+      position: absolute;
+      top: 96px;
+      left: 18px;
+      width: min(530px, calc(100vw - 36px));
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-box {
+      flex: 1;
+      height: 58px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 20px;
+      background: white;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+      font-size: 15px;
+      outline: none;
+    }
+
+    .icon-button {
+      width: 58px;
+      height: 58px;
+      border-radius: 20px;
+      background: white;
+      color: #111827;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+      font-size: 20px;
+      position: relative;
+    }
+
+    .badge {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: white;
+      font-size: 11px;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 14px 35px rgba(15, 23, 42, 0.14);
+      padding: 14px;
+    }
+
+    .route-card {
+      border: 1px solid rgba(37, 99, 235, 0.18);
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .route-stop {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      margin-top: 8px;
+      border-radius: 14px;
+      background: #f5f7fa;
+    }
+
+    .stop-number {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      color: white;
+      background: var(--blue);
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      flex: 0 0 auto;
+    }
+
+    .stop-number.start {
+      background: #22c55e;
+    }
+
+    .stop-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .stop-label {
+      color: #6b7280;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .stop-name {
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .remove-stop {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: transparent;
+      color: #6b7280;
+      font-size: 18px;
+    }
+
+    .results {
+      max-height: 460px;
+      overflow: auto;
+      padding: 6px 0;
+    }
+
+    .result-section {
+      padding: 9px 16px 4px;
+      color: #6b7280;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .result-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      cursor: pointer;
+      border-radius: 14px;
+      margin: 0 8px;
+    }
+
+    .result-item:hover {
+      background: #f3f4f6;
+    }
+
+    .dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      flex: 0 0 auto;
+    }
+
+    .result-main {
+      min-width: 0;
+    }
+
+    .result-title {
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .result-subtitle {
+      color: #6b7280;
+      font-size: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .detail-panel {
+      position: absolute;
+      top: 96px;
+      right: 24px;
+      bottom: 30px;
+      width: min(520px, calc(100vw - 48px));
+      z-index: 1000;
+      background: white;
+      border-radius: 30px;
+      padding: 28px;
+      box-shadow: var(--shadow);
+      display: none;
+      overflow: auto;
+    }
+
+    .detail-panel.open {
+      display: block;
+    }
+
+    .detail-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .detail-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-size: 28px;
+    }
+
+    .close-button {
+      margin-left: auto;
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      font-size: 22px;
+    }
+
+    .detail-title {
+      margin: 28px 0 8px;
+      font-size: 30px;
+      font-weight: 850;
+    }
+
+    .detail-address {
+      color: #6b7280;
+      line-height: 1.45;
+    }
+
+    .divider {
+      height: 1px;
+      background: #e5e7eb;
+      margin: 24px 0;
+    }
+
+    .info-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      font-weight: 750;
+      margin: 6px 6px 0 0;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: rgba(15, 23, 42, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: min(440px, 100%);
+      background: white;
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .modal h2 {
+      margin: 0 0 16px;
+    }
+
+    .field-label {
+      color: #6b7280;
+      font-size: 13px;
+      font-weight: 800;
+      margin: 14px 0 8px;
+    }
+
+    select {
+      width: 100%;
+      height: 52px;
+      padding: 0 12px;
+      border-radius: 14px;
+      border: 1px solid #d1d5db;
+      font: inherit;
+    }
+
+    .color-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .color-choice {
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      border: 3px solid white;
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.2);
+    }
+
+    .color-choice.selected {
+      outline: 3px solid #111827;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .primary {
+      height: 42px;
+      padding: 0 16px;
+      border-radius: 14px;
+      background: var(--blue);
+      color: white;
+      font-weight: 800;
+    }
+
+    .secondary {
+      height: 42px;
+      padding: 0 16px;
+      border-radius: 14px;
+      background: #f3f4f6;
+      color: #111827;
+      font-weight: 800;
+    }
+
+    .leaflet-tooltip.object-tooltip {
+      background: white;
+      border: 2px solid var(--tooltip-color, #2563eb);
+      border-radius: 18px;
+      box-shadow: 0 14px 28px rgba(15, 23, 42, 0.16);
+      padding: 10px 12px;
+    }
+
+    .tooltip-content {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 230px;
+    }
+
+    .tooltip-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+    }
+
+    .tooltip-title {
+      font-weight: 850;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tooltip-subtitle {
+      color: #6b7280;
+      font-size: 13px;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 720px) {
+      .top-bar {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        height: auto;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+
+      .top-actions {
+        width: 100%;
+        margin-left: 0;
+      }
+
+      .action-button {
+        flex: 1;
+        justify-content: center;
+        padding: 0 10px;
+      }
+
+      .left-panel {
+        top: 112px;
+        left: 10px;
+        width: calc(100vw - 20px);
+      }
+
+      .detail-panel {
+        top: auto;
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        width: auto;
+        max-height: 55vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="top-bar">
+    <div class="brand">
+      <div class="brand-icon">🗺️</div>
+      <div>Objektkarte</div>
+    </div>
+    <div class="top-actions">
+      <button id="routeButton" class="action-button">🧭 Route planen</button>
+      <button id="dataButton" class="action-button">☁️ Firebase später</button>
+    </div>
+  </div>
+
+  <div class="left-panel">
+    <div class="search-row">
+      <input id="searchInput" class="search-box" placeholder="Adresse oder Objekt suchen..." />
+      <button id="filterButton" class="icon-button">🔎<span id="filterBadge" class="badge">0</span></button>
+    </div>
+
+    <div id="routeCard" class="card route-card" style="display: none;"></div>
+    <div id="filterInfo" class="card" style="display: none;"></div>
+    <div id="resultsCard" class="card results" style="display: none;"></div>
+  </div>
+
+  <aside id="detailPanel" class="detail-panel"></aside>
+
+  <div id="addModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Objekt-Art festlegen</h2>
+      <div class="field-label">Art</div>
+      <select id="artSelect"></select>
+      <div class="field-label">Icon-Farbe</div>
+      <div id="colorGrid" class="color-grid"></div>
+      <div class="modal-actions">
+        <button id="cancelAdd" class="secondary">Abbrechen</button>
+        <button id="confirmAdd" class="primary">Objekt hinzufügen</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="filterModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Filter</h2>
+      <div class="field-label">Mitarbeiter</div>
+      <select id="employeeFilter" multiple size="5"></select>
+      <div class="field-label">Art</div>
+      <select id="typeFilter" multiple size="4"></select>
+      <div class="modal-actions">
+        <button id="clearFilter" class="secondary">Alle löschen</button>
+        <button id="cancelFilter" class="secondary">Abbrechen</button>
+        <button id="applyFilter" class="primary">Übernehmen</button>
+      </div>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    const objektArten = ['WEG-Verwaltung', 'Immoinvest', 'Filiale', 'Vertriebsobjekt'];
+    const artFarben = {
+      'WEG-Verwaltung': '#2563eb',
+      'Immoinvest': '#f97316',
+      'Filiale': '#ef4444',
+      'Vertriebsobjekt': '#22c55e',
+    };
+    const farben = ['#2563eb', '#ef4444', '#f97316', '#22c55e', '#9333ea', '#14b8a6', '#92400e', '#ec4899', '#4f46e5', '#6b7280'];
+
+    let objekte = [
+      {
+        id: '1',
+        name: 'Musterstraße 12',
+        adresse: 'Musterstraße 12, 10115 Berlin',
+        lat: 52.532,
+        lng: 13.384,
+        details: 'Demo-Objekt aus lokalen Beispieldaten.',
+        mitarbeiter: 'Max Mustermann',
+        art: 'WEG-Verwaltung',
+        farbe: '#2563eb',
+        aktiv: true,
+      },
+      {
+        id: '2',
+        name: 'Filiale Mitte',
+        adresse: 'Alexanderplatz, Berlin',
+        lat: 52.5219,
+        lng: 13.4132,
+        details: 'Beispiel-Filiale.',
+        mitarbeiter: 'Laura Beispiel',
+        art: 'Filiale',
+        farbe: '#ef4444',
+        aktiv: true,
+      },
+      {
+        id: '3',
+        name: 'Immoinvest Objekt',
+        adresse: 'Potsdamer Platz, Berlin',
+        lat: 52.5096,
+        lng: 13.3761,
+        details: 'Beispiel für Immoinvest.',
+        mitarbeiter: 'Max Mustermann',
+        art: 'Immoinvest',
+        farbe: '#f97316',
+        aktiv: true,
+      },
+    ];
+
+    let markers = new Map();
+    let selectedObject = null;
+    let previewAddress = null;
+    let routeMode = false;
+    let routeObjects = [];
+    let routeLine = null;
+    let routeStatus = '';
+    let selectedEmployees = new Set();
+    let selectedTypes = new Set();
+    let pendingAddress = null;
+    let pendingColor = artFarben[objektArten[0]];
+
+    const map = L.map('map', { zoomControl: true }).setView([51.1657, 10.4515], 6);
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap',
+    }).addTo(map);
+
+    const elements = {
+      searchInput: document.getElementById('searchInput'),
+      resultsCard: document.getElementById('resultsCard'),
+      detailPanel: document.getElementById('detailPanel'),
+      routeButton: document.getElementById('routeButton'),
+      routeCard: document.getElementById('routeCard'),
+      filterButton: document.getElementById('filterButton'),
+      filterBadge: document.getElementById('filterBadge'),
+      filterInfo: document.getElementById('filterInfo'),
+      addModal: document.getElementById('addModal'),
+      artSelect: document.getElementById('artSelect'),
+      colorGrid: document.getElementById('colorGrid'),
+      cancelAdd: document.getElementById('cancelAdd'),
+      confirmAdd: document.getElementById('confirmAdd'),
+      filterModal: document.getElementById('filterModal'),
+      employeeFilter: document.getElementById('employeeFilter'),
+      typeFilter: document.getElementById('typeFilter'),
+      clearFilter: document.getElementById('clearFilter'),
+      cancelFilter: document.getElementById('cancelFilter'),
+      applyFilter: document.getElementById('applyFilter'),
+    };
+
+    function escapeHtml(text) {
+      return String(text ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    function markerHtml(objekt, selected = false, inRoute = false) {
+      const size = selected || inRoute ? 48 : 38;
+      const icon = routeMode && inRoute ? '✓' : '🏢';
+      return `
+        <div style="
+          width:${size}px;height:${size}px;border-radius:999px;
+          background:${objekt.farbe};display:grid;place-items:center;
+          color:white;font-size:${selected || inRoute ? 22 : 18}px;
+          border:${selected || inRoute ? '3px solid white' : '0'};
+          box-shadow:0 10px 22px rgba(15,23,42,.25);
+        ">${icon}</div>
+      `;
+    }
+
+    function makeIcon(objekt, selected = false, inRoute = false) {
+      const size = selected || inRoute ? 52 : 42;
+      return L.divIcon({
+        html: markerHtml(objekt, selected, inRoute),
+        className: '',
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+      });
+    }
+
+    function tooltipHtml(objekt) {
+      const zustand = objekt.mitarbeiter?.trim() ? `Zuständig: ${escapeHtml(objekt.mitarbeiter)}` : 'Zuständig: nicht hinterlegt';
+      return `
+        <div class="tooltip-content">
+          <div class="tooltip-icon" style="background:${objekt.farbe}22;color:${objekt.farbe};">🏢</div>
+          <div>
+            <div class="tooltip-title">${escapeHtml(objekt.name)}</div>
+            <div class="tooltip-subtitle">${zustand}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function passesFilters(objekt) {
+      const employeeOk = selectedEmployees.size === 0 || selectedEmployees.has((objekt.mitarbeiter || '').trim());
+      const typeOk = selectedTypes.size === 0 || selectedTypes.has((objekt.art || '').trim());
+      return objekt.aktiv && employeeOk && typeOk;
+    }
+
+    function visibleObjects() {
+      return objekte.filter(passesFilters);
+    }
+
+    function renderMarkers() {
+      for (const marker of markers.values()) {
+        map.removeLayer(marker);
+      }
+      markers.clear();
+
+      visibleObjects().forEach((objekt) => {
+        const selected = selectedObject?.id === objekt.id;
+        const inRoute = routeObjects.some((o) => o.id === objekt.id);
+        const marker = L.marker([objekt.lat, objekt.lng], {
+          icon: makeIcon(objekt, selected, inRoute),
+        });
+
+        marker.bindTooltip(tooltipHtml(objekt), {
+          direction: 'top',
+          offset: [0, -22],
+          className: 'object-tooltip',
+        });
+
+        marker.on('mouseover', () => {
+          marker.openTooltip();
+          setTimeout(() => {
+            const tooltip = document.querySelector('.leaflet-tooltip.object-tooltip');
+            if (tooltip) tooltip.style.setProperty('--tooltip-color', objekt.farbe);
+          }, 0);
+        });
+
+        marker.on('click', () => {
+          if (routeMode) {
+            toggleRouteObject(objekt);
+          } else {
+            selectObject(objekt);
+          }
+        });
+
+        marker.addTo(map);
+        markers.set(objekt.id, marker);
+      });
+    }
+
+    function selectObject(objekt) {
+      selectedObject = objekt;
+      previewAddress = null;
+      elements.searchInput.value = '';
+      elements.resultsCard.style.display = 'none';
+      renderMarkers();
+      renderDetail();
+      map.setView([objekt.lat, objekt.lng], Math.max(map.getZoom(), 15), { animate: true });
+    }
+
+    function renderDetail() {
+      if (!selectedObject) {
+        elements.detailPanel.classList.remove('open');
+        elements.detailPanel.innerHTML = '';
+        return;
+      }
+
+      const objekt = selectedObject;
+      const mitarbeiter = objekt.mitarbeiter?.trim() || 'Nicht hinterlegt';
+
+      elements.detailPanel.innerHTML = `
+        <div class="detail-header">
+          <div class="detail-icon" style="background:${objekt.farbe}22;color:${objekt.farbe};">🏢</div>
+          <button class="close-button" onclick="closeDetail()">×</button>
+        </div>
+        <div class="detail-title">${escapeHtml(objekt.name)}</div>
+        <div class="detail-address">${escapeHtml(objekt.adresse)}</div>
+        <div class="divider"></div>
+        <div>
+          <span class="info-pill">👤 ${escapeHtml(mitarbeiter)}</span>
+          <span class="info-pill">🏷️ ${escapeHtml(objekt.art)}</span>
+        </div>
+        <div class="divider"></div>
+        <h3>Details</h3>
+        <p class="muted">${escapeHtml(objekt.details || 'Noch keine Details hinterlegt.')}</p>
+        <div class="divider"></div>
+        <button class="primary" onclick="openSingleObjectInMaps()">In Google Maps öffnen</button>
+      `;
+      elements.detailPanel.classList.add('open');
+    }
+
+    window.closeDetail = function () {
+      selectedObject = null;
+      renderDetail();
+      renderMarkers();
+    };
+
+    window.openSingleObjectInMaps = function () {
+      if (!selectedObject) return;
+      const url = `https://www.google.com/maps/search/?api=1&query=${selectedObject.lat},${selectedObject.lng}`;
+      window.open(url, '_blank');
+    };
+
+    async function searchPhoton(query) {
+      const url = new URL('https://photon.komoot.io/api/');
+      url.searchParams.set('q', query);
+      url.searchParams.set('limit', '8');
+      url.searchParams.set('lang', 'de');
+      url.searchParams.set('bbox', '5.5,47.0,15.5,55.5');
+
+      const response = await fetch(url);
+      if (!response.ok) return [];
+      const data = await response.json();
+
+      return (data.features || []).map((feature) => {
+        const p = feature.properties || {};
+        const c = feature.geometry?.coordinates || [0, 0];
+        const parts = [
+          p.name,
+          [p.street, p.housenumber].filter(Boolean).join(' '),
+          [p.postcode, p.city].filter(Boolean).join(' '),
+          p.state,
+          p.country,
+        ].filter(Boolean);
+
+        return {
+          label: parts.join(', '),
+          lat: c[1],
+          lng: c[0],
+        };
+      }).filter((item) => item.label.trim());
+    }
+
+    let searchTimer = null;
+    elements.searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => runSearch(elements.searchInput.value.trim()), 350);
+    });
+
+    async function runSearch(query) {
+      selectedObject = null;
+      renderDetail();
+
+      if (!query) {
+        elements.resultsCard.style.display = 'none';
+        elements.resultsCard.innerHTML = '';
+        return;
+      }
+
+      const q = query.toLowerCase();
+      const local = objekte.filter((objekt) => {
+        if (!passesFilters(objekt)) return false;
+        return [objekt.name, objekt.adresse, objekt.details, objekt.mitarbeiter, objekt.art]
+          .some((value) => String(value || '').toLowerCase().includes(q));
+      });
+
+      const remote = query.length >= 3 ? await searchPhoton(query) : [];
+      renderResults(local, remote);
+    }
+
+    function renderResults(local, remote) {
+      let html = '';
+
+      if (local.length) {
+        html += '<div class="result-section">Gespeicherte Objekte</div>';
+        html += local.map((objekt) => `
+          <div class="result-item" onclick="selectObjectById('${objekt.id}')">
+            <div class="dot" style="background:${objekt.farbe};"></div>
+            <div class="result-main">
+              <div class="result-title">${escapeHtml(objekt.name)}</div>
+              <div class="result-subtitle">${escapeHtml(objekt.adresse)} · ${escapeHtml(objekt.art)}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      if (remote.length) {
+        html += '<div class="result-section">Neue Adresse anzeigen</div>';
+        html += remote.map((item, index) => `
+          <div class="result-item" onclick="previewAddressByIndex(${index})">
+            <div class="dot" style="background:#f97316;"></div>
+            <div class="result-main">
+              <div class="result-title">${escapeHtml(item.label)}</div>
+              <div class="result-subtitle">Neue Adresse hinzufügen</div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      window.lastRemoteResults = remote;
+      elements.resultsCard.innerHTML = html;
+      elements.resultsCard.style.display = html ? 'block' : 'none';
+    }
+
+    window.selectObjectById = function (id) {
+      const objekt = objekte.find((o) => o.id === id);
+      if (objekt) selectObject(objekt);
+    };
+
+    window.previewAddressByIndex = function (index) {
+      const item = window.lastRemoteResults[index];
+      if (!item) return;
+      pendingAddress = item;
+      map.setView([item.lat, item.lng], 17, { animate: true });
+      openAddModal();
+    };
+
+    function openAddModal() {
+      elements.artSelect.innerHTML = objektArten.map((art) => `<option value="${art}">${art}</option>`).join('');
+      elements.artSelect.value = objektArten[0];
+      pendingColor = artFarben[objektArten[0]];
+      renderColorGrid();
+      elements.addModal.classList.add('open');
+    }
+
+    function renderColorGrid() {
+      elements.colorGrid.innerHTML = farben.map((farbe) => `
+        <button class="color-choice ${farbe === pendingColor ? 'selected' : ''}" style="background:${farbe};" onclick="selectPendingColor('${farbe}')"></button>
+      `).join('');
+    }
+
+    window.selectPendingColor = function (farbe) {
+      pendingColor = farbe;
+      renderColorGrid();
+    };
+
+    elements.artSelect.addEventListener('change', () => {
+      pendingColor = artFarben[elements.artSelect.value] || '#2563eb';
+      renderColorGrid();
+    });
+
+    elements.cancelAdd.addEventListener('click', () => {
+      elements.addModal.classList.remove('open');
+      pendingAddress = null;
+    });
+
+    elements.confirmAdd.addEventListener('click', () => {
+      if (!pendingAddress) return;
+      const objekt = {
+        id: String(Date.now()),
+        name: generateNameFromAddress(pendingAddress.label),
+        adresse: pendingAddress.label,
+        lat: pendingAddress.lat,
+        lng: pendingAddress.lng,
+        details: '',
+        mitarbeiter: '',
+        art: elements.artSelect.value,
+        farbe: pendingColor,
+        aktiv: true,
+      };
+      objekte.push(objekt);
+      elements.addModal.classList.remove('open');
+      pendingAddress = null;
+      elements.searchInput.value = '';
+      elements.resultsCard.style.display = 'none';
+      selectedObject = routeMode ? null : objekt;
+      renderAll();
+    });
+
+    function generateNameFromAddress(address) {
+      const parts = address.split(',').map((p) => p.trim()).filter(Boolean);
+      for (const part of parts) {
+        if (/\d/.test(part) && !/^\d{5}\s/.test(part)) return part;
+      }
+      return parts[0] || 'Neues Objekt';
+    }
+
+    elements.routeButton.addEventListener('click', () => {
+      routeMode = !routeMode;
+      selectedObject = null;
+      routeStatus = routeMode ? 'Wähle mindestens zwei Objekte auf der Karte aus.' : '';
+      renderAll();
+    });
+
+    function toggleRouteObject(objekt) {
+      const exists = routeObjects.some((o) => o.id === objekt.id);
+      if (exists) {
+        routeObjects = routeObjects.filter((o) => o.id !== objekt.id);
+      } else {
+        routeObjects.push(objekt);
+      }
+      calculateRoute();
+      renderAll();
+    }
+
+    async function calculateRoute() {
+      if (routeObjects.length < 2) {
+        routeStatus = routeObjects.length === 0
+          ? 'Wähle mindestens zwei Objekte auf der Karte aus.'
+          : `Wähle noch ${2 - routeObjects.length} Objekt(e) aus.`;
+        if (routeLine) map.removeLayer(routeLine);
+        routeLine = null;
+        return;
+      }
+
+      routeStatus = 'Route wird berechnet...';
+      renderRouteCard();
+
+      try {
+        const coords = routeObjects.map((o) => `${o.lng},${o.lat}`).join(';');
+        const url = `https://router.project-osrm.org/trip/v1/driving/${coords}?overview=full&geometries=geojson&source=first&roundtrip=false`;
+        const response = await fetch(url);
+        const data = await response.json();
+        const trip = data.trips?.[0];
+        if (!trip) throw new Error('Keine Route');
+
+        const ordered = new Array(data.waypoints.length);
+        data.waypoints.forEach((waypoint, originalIndex) => {
+          ordered[waypoint.waypoint_index] = routeObjects[originalIndex];
+        });
+        routeObjects = ordered.filter(Boolean);
+
+        const line = trip.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        if (routeLine) map.removeLayer(routeLine);
+        routeLine = L.polyline(line, { color: '#2563eb', weight: 5 }).addTo(map);
+        map.fitBounds(routeLine.getBounds(), { padding: [60, 60] });
+
+        const km = (trip.distance / 1000).toFixed(1);
+        const min = Math.round(trip.duration / 60);
+        routeStatus = `Kürzeste Route · ${km} km · ca. ${min} Min.`;
+      } catch (error) {
+        routeStatus = 'Route konnte nicht berechnet werden.';
+        if (routeLine) map.removeLayer(routeLine);
+        routeLine = null;
+      }
+
+      renderAll();
+    }
+
+    function renderRouteCard() {
+      if (!routeMode) {
+        elements.routeCard.style.display = 'none';
+        return;
+      }
+
+      const stops = routeObjects.length
+        ? routeObjects.map((objekt, index) => `
+          <div class="route-stop">
+            <div class="stop-number ${index === 0 ? 'start' : ''}">${index + 1}</div>
+            <div class="stop-text">
+              <div class="stop-label">${index === 0 ? 'Start' : `Stopp ${index}`}</div>
+              <div class="stop-name">${escapeHtml(objekt.name)}</div>
+            </div>
+            <button class="remove-stop" onclick="removeRouteObject('${objekt.id}')">×</button>
+          </div>
+        `).join('')
+        : `<div class="muted">Klicke Objekte auf der Karte an. Das erste Objekt ist der Start.</div>`;
+
+      elements.routeCard.innerHTML = `
+        <div class="card-title">
+          <span>🧭</span>
+          <span>Routenplanung</span>
+          <button class="secondary" style="margin-left:auto;height:34px;" onclick="openRouteInMaps()" ${routeObjects.length < 2 ? 'disabled' : ''}>Maps</button>
+          <button class="secondary" style="height:34px;" onclick="clearRoute()">Leeren</button>
+        </div>
+        ${stops}
+        ${routeStatus ? `<div class="muted" style="margin-top:8px;">${escapeHtml(routeStatus)}</div>` : ''}
+      `;
+      elements.routeCard.style.display = 'block';
+    }
+
+    window.removeRouteObject = function (id) {
+      routeObjects = routeObjects.filter((o) => o.id !== id);
+      calculateRoute();
+      renderAll();
+    };
+
+    window.clearRoute = function () {
+      routeObjects = [];
+      routeStatus = 'Wähle mindestens zwei Objekte auf der Karte aus.';
+      if (routeLine) map.removeLayer(routeLine);
+      routeLine = null;
+      renderAll();
+    };
+
+    window.openRouteInMaps = function () {
+      if (routeObjects.length < 2) return;
+      const start = routeObjects[0];
+      const end = routeObjects[routeObjects.length - 1];
+      const middle = routeObjects.slice(1, -1)
+        .map((o) => `${o.lat},${o.lng}`)
+        .join('|');
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${start.lat},${start.lng}&destination=${end.lat},${end.lng}&travelmode=driving${middle ? `&waypoints=${middle}` : ''}`;
+      window.open(url, '_blank');
+    };
+
+    elements.filterButton.addEventListener('click', () => openFilterModal());
+
+    function openFilterModal() {
+      const employees = [...new Set(objekte.map((o) => (o.mitarbeiter || '').trim()).filter(Boolean))].sort();
+      elements.employeeFilter.innerHTML = employees.map((name) => `<option value="${name}" ${selectedEmployees.has(name) ? 'selected' : ''}>${name}</option>`).join('');
+      elements.typeFilter.innerHTML = objektArten.map((art) => `<option value="${art}" ${selectedTypes.has(art) ? 'selected' : ''}>${art}</option>`).join('');
+      elements.filterModal.classList.add('open');
+    }
+
+    elements.clearFilter.addEventListener('click', () => {
+      selectedEmployees.clear();
+      selectedTypes.clear();
+      elements.filterModal.classList.remove('open');
+      renderAll();
+    });
+
+    elements.cancelFilter.addEventListener('click', () => {
+      elements.filterModal.classList.remove('open');
+    });
+
+    elements.applyFilter.addEventListener('click', () => {
+      selectedEmployees = new Set([...elements.employeeFilter.selectedOptions].map((o) => o.value));
+      selectedTypes = new Set([...elements.typeFilter.selectedOptions].map((o) => o.value));
+      elements.filterModal.classList.remove('open');
+      selectedObject = selectedObject && passesFilters(selectedObject) ? selectedObject : null;
+      renderAll();
+    });
+
+    function renderFilterInfo() {
+      const count = selectedEmployees.size + selectedTypes.size;
+      elements.filterBadge.textContent = count;
+      elements.filterBadge.style.display = count ? 'flex' : 'none';
+
+      if (!count) {
+        elements.filterInfo.style.display = 'none';
+        return;
+      }
+
+      elements.filterInfo.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span>🔎</span>
+          <div style="flex:1;" class="muted">${visibleObjects().length} Objekt(e) angezeigt · ${selectedEmployees.size} Mitarbeiter · ${selectedTypes.size} Art(en)</div>
+          <button class="secondary" style="height:34px;" onclick="clearFilters()">Zurücksetzen</button>
+        </div>
+      `;
+      elements.filterInfo.style.display = 'block';
+    }
+
+    window.clearFilters = function () {
+      selectedEmployees.clear();
+      selectedTypes.clear();
+      renderAll();
+    };
+
+    function renderTopBar() {
+      elements.routeButton.classList.toggle('active', routeMode);
+      elements.routeButton.textContent = routeMode ? `🧭 Route aktiv (${routeObjects.length})` : '🧭 Route planen';
+    }
+
+    function renderAll() {
+      renderTopBar();
+      renderMarkers();
+      renderDetail();
+      renderRouteCard();
+      renderFilterInfo();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
